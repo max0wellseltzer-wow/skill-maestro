@@ -997,11 +997,43 @@ def meaning_rank(task: str, depth: int = 120, root: Path | None = None, state: P
     try:
         root = Path(root) if root else ROOT
         if _MEANING["inproc"]:
-            return mod.rank([task], depth, root, Path(state) if state else None)[0]
-        return mod.rank_anywhere(task, depth, root, Path(state) if state else None, wait=MEANING_WAIT,
-                                 ask_timeout=MEANING_ASK)   # the resident helper
+            r = mod.rank([task], depth, root, Path(state) if state else None)[0]
+            _MEANING["engine"] = "fastembed"       # labelled only once the reading has really run
+            return r
+        r = mod.rank_anywhere(task, depth, root, Path(state) if state else None, wait=MEANING_WAIT,
+                              ask_timeout=MEANING_ASK)   # the resident helper
+        if r is not None:
+            _MEANING["engine"] = "fastembed"
+            return r
+    except Exception:  # noqa: BLE001
+        pass
+    return _stdlib_rank(task, depth, root, state)
+
+
+STD_MEANING_ENV = "MAESTRO_STDMEANING"   # 2026-12: "1" turns the stdlib fallback on; OFF by default (see CHANGELOG v20.2.0)
+
+
+def _stdlib_rank(task, depth, root, state):
+    """No fastembed anywhere: stdmeaning.py (standard library only), only when MAESTRO_STDMEANING=1. The sheet says
+    "MEANING stdlib", never fastembed."""
+    if __import__("os").environ.get(STD_MEANING_ENV) != "1" or not (HERE / "stdmeaning.py").is_file():
+        return None
+    try:
+        r = _load(HERE / "stdmeaning.py", "stdmeaning").rank([task], depth, Path(root) if root else ROOT,
+                                                             Path(state) if state else None)[0]
+        _MEANING["engine"] = "stdlib"
+        return r
     except Exception:  # noqa: BLE001
         return None
+
+
+def meaning_engine_line(engine) -> str:
+    if engine == "stdlib":
+        return ("MEANING stdlib: the meaning reading ran on the standard-library fallback (stdmeaning.py: word "
+                "co-occurrence, weaker than fastembed); the mode and personal readings still need fastembed.")
+    if engine == "fastembed":
+        return "MEANING fastembed: the meaning reading ran on the fastembed model."
+    return ""
 
 
 def meaning_ok() -> bool:
@@ -3483,6 +3515,8 @@ def render_brief(sheet: dict) -> str:
     if sheet.get("meaning_off"):                            # v20.1.6 (warning 2): say it, never rank by words in silence
         L.append(f"MEANING OFF: the {', '.join(sheet['meaning_off'])} reading(s) did not run (no meaning model reachable "
                  "from this Python), so these picks rest on the word readings. To turn them on: " + MEANING_SETUP)
+    if meaning_engine_line(sheet.get("meaning_engine")):
+        L.append(meaning_engine_line(sheet.get("meaning_engine")))
     if sheet.get("stay_inside"):
         L.append("STAY INSIDE: " + " | ".join(sheet["stay_inside"])[:160])
     if not sheet["chosen"]:                               # v14: say why there is nothing, and what to do
@@ -3940,6 +3974,7 @@ def score(lib: Library, st: State, task: str, top: int | None = None, graph: boo
             "needed": needed, "mechs_loaded": len(mechs), "spark": spark, "inferred_ops": inferred_ops, "subject": subject,
             "concepts_inferred": concepts_inferred,
             "mode": msel["mode"]["name"] if msel else None,
+            "meaning_engine": _MEANING.get("engine"),
             "meaning_off": sorted(lib.meaning_off | ({"mode"} if msel is None and not mode and (
                 meaning_model(st.d) is None or "meaning" in lib.meaning_off) else set())),
             "mode_lines": (D.render(msel, D.ask_first(task, msel["mode"], subject) if ASK_FIRST else [])
@@ -3962,6 +3997,8 @@ def render(sheet: dict) -> str:
     if sheet.get("meaning_off"):                            # v20.1.6 (warning 2): say it, never rank by words in silence
         L.append(f"MEANING OFF: the {', '.join(sheet['meaning_off'])} reading(s) did not run (no meaning model reachable "
                  "from this Python), so these picks rest on the word readings. To turn them on: " + MEANING_SETUP)
+    if meaning_engine_line(sheet.get("meaning_engine")):
+        L.append(meaning_engine_line(sheet.get("meaning_engine")))
     ch = sheet.get("charter") or {}
     if ch.get("goals") or ch.get("limits"):
         L.append(f"PROJECT ({ch.get('source')}), read before choosing:")
@@ -4993,7 +5030,7 @@ def _selftest() -> bool:
         ok.append(nl.returncode == 0 and not sd.exists())     # with the ledger on: ledger, registry and two caches
     if __name__ == "__main__":                               # 2026-10-26: the hook's whisper ranks inside concert.py; run from
         ok.append(_load(HERE / "concert.py", "concert")._maestro().HOOK is HOOK)   # here it reuses this module and its HOOK
-    for mod in ("hindsight", "conduct", "introspect", "inverse", "index", "concert", "rerank", "community", "meaning", "personal", "modes", "phase", "scrub"):   # v15/v16 + 2026-10-24/25: the modules beside this file
+    for mod in ("hindsight", "conduct", "introspect", "inverse", "index", "concert", "rerank", "community", "meaning", "stdmeaning", "personal", "modes", "phase", "scrub"):   # v15/v16 + 2026-10-24/25: the modules beside this file
         if _module_path(mod) is None and mod in EXTRA_MODULES:     # v20: an extra that is not installed is not a failure
             print(f"  {mod}: not installed ({EXTRAS_PKG}); its selftest is skipped")
             continue
