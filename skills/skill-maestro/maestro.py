@@ -997,8 +997,9 @@ def meaning_rank(task: str, depth: int = 120, root: Path | None = None, state: P
     try:
         root = Path(root) if root else ROOT
         if _MEANING["inproc"]:
-            _MEANING["engine"] = "fastembed"
-            return mod.rank([task], depth, root, Path(state) if state else None)[0]
+            r = mod.rank([task], depth, root, Path(state) if state else None)[0]
+            _MEANING["engine"] = "fastembed"       # labelled only once the reading has really run
+            return r
         r = mod.rank_anywhere(task, depth, root, Path(state) if state else None, wait=MEANING_WAIT,
                               ask_timeout=MEANING_ASK)   # the resident helper
         if r is not None:

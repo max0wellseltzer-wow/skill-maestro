@@ -69,7 +69,7 @@ def build(texts: dict[str, str]) -> dict:
     dsum: dict[str, list[float]] = {}                      # per skill: the idf weighted sum of its words' own vectors
     for n, ws in docs.items():
         v = [0.0] * DIM
-        for w in set(ws):
+        for w in sorted(set(ws)):
             for i, s in _idx(w):
                 v[i] += s * idf[w]
         dsum[n] = v
