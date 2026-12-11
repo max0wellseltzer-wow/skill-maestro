@@ -47,12 +47,12 @@ def norm(text) -> str:
 
 
 def cut_str(before) -> str | None:
-    """A cut as the hindsight rows carry their ts ("YYYY-MM-DD HH:MM"): an epoch (the eval's --before, local midnight
-    as personal.py reads it), a ts string, or None."""
+    """A cut as the hindsight rows carry their ts ("YYYY-MM-DD HH:MM", UTC): an epoch (the eval's --before, local
+    midnight), a ts string, or None. An epoch is written in UTC so it compares with the rows' UTC stamps."""
     if before is None:
         return None
     if isinstance(before, (int, float)):
-        return time.strftime("%Y-%m-%d %H:%M", time.localtime(float(before)))
+        return time.strftime("%Y-%m-%d %H:%M", time.gmtime(float(before)))
     return str(before)[:16].replace("T", " ")
 
 
@@ -375,7 +375,8 @@ def _selftest() -> bool:
     tab = table(rows)
     ok["skills-index -> skill-health is the strongest transition"] = tab["next"]["skills-index"].most_common(1)[0][0] == "skill-health"
     ok["the Maestro and a sweep never enter the table"] = SELF not in tab["out"] and "x1" not in tab["out"] and not any(SELF in c for c in tab["next"].values())
-    ok["a cut leaves out the later rows"] = table(rows, before="2026-10-02 00:00")["rows"] == 3 and table(rows, before=time.mktime(time.strptime("2026-10-02", "%Y-%m-%d")))["rows"] == 3
+    ok["an epoch cut is written in UTC, like the rows"] = cut_str(86400) == "1970-01-02 00:00"
+    ok["a cut leaves out the later rows"] = table(rows, before="2026-10-02 00:00")["rows"] == 3 and table(rows, before=calendar.timegm(time.strptime("2026-10-02", "%Y-%m-%d")))["rows"] == 3
     tv = as_turns([{"session": "s1", "used": ["a"]}, {"session": "s1", "used": ["b"], "queued": True},
                    {"session": "s2", "used": ["c"], "queued": True}, {"session": "s2", "used": ["d"]}])
     ok["learning folds a mid-turn ask into its turn (v20.0.18)"] = [t["used"] for t in tv] == [["a", "b"], ["d"]]
