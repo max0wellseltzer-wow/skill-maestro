@@ -77,8 +77,12 @@ MIN_TOKENS = 4          # "go", "yes", "MORE" are not asks (demand-scan's bar)
 MAX_CHARS = 1500        # a pasted wall of text is cut so it does not match everything
 EXCERPT = 160
 SKILL_PATH = re.compile(r"skills[\\/]+([a-z0-9]+(?:-[a-z0-9]+)*)[\\/]")
+# v20.1.7: a skill kept in a library folder and never installed (skill-library/<name>/) is reached for by opening its
+# SKILL.md, and no path under skills/ is ever named. Only that file counts: running the library's own search script
+# (skill-library/librarian/find.py) is a search, not a use of the librarian.
+LIBRARY_MD = re.compile(r"skill-library[\\/]+([a-z0-9]+(?:-[a-z0-9]+)*)[\\/]+SKILL\.md")
 MAESTRO_RUN = re.compile(r"maestro\.py\\?\"?\s+(?:score|play|triage|whisper)\b|\"skill\":\s*\"skill-maestro\"")   # the echo flag
-CACHE_V = 8            # the cache's row shape; an older index is rescanned whole (v4: the whisper's picks per prompt; v5: queued and pasted owner prompts; v6: the queued flag; v7: whispers on text the owner did not write; v8: the v20.0.7 whisper lines read)
+CACHE_V = 9            # the cache's row shape; an older index is rescanned whole (v4: the whisper's picks per prompt; v5: queued and pasted owner prompts; v6: the queued flag; v7: whispers on text the owner did not write; v8: the v20.0.7 whisper lines read; v9: skills opened in a skill-library/ folder count as used, v20.1.7)
 WHISPER_RX = re.compile(r"WHISPER \(([\d.]+)s(.*?)\): (.*)")   # the UserPromptSubmit hook's line (v19). 2026-10-28: the
 # v20.0.7 lines "(1.6s, FULL: <reason>; 2 by task size)", "(s, QUICK, 2 by ...)", "(s, SKIP: <reason>)" were unread
 # (the reach counted 0 owner whispers after 2026-10-27); the reason is cut before its first colon, so "): " ends the head
@@ -207,7 +211,7 @@ def iter_turns(f: Path, names: set | None = None, stats: dict | None = None):
                     if b.get("name") == "Skill" and isinstance(inp, dict) and inp.get("skill"):
                         cur["used"].add(str(inp["skill"]).split(":")[-1])
                         cur["observed"].add(str(inp["skill"]).split(":")[-1])
-                    for m in SKILL_PATH.finditer(blob):
+                    for m in (*SKILL_PATH.finditer(blob), *LIBRARY_MD.finditer(blob)):
                         if names is None or m.group(1) in names:
                             cur["used"].add(m.group(1))
     if cur:
@@ -1017,6 +1021,21 @@ def _selftest() -> bool:
         ok["context: a transcript with no recent record says when it stopped, not that no prompt came"] = \
             recent_prompts(2, paths=[rs], session_id="stale-sess-0004", why=w5) == [] \
             and w5.get("empty", "").startswith("this session's transcript has had no record since 2026-01-01 00:00 UTC")
+        lb = td / "lb"                                      # v20.1.7: a library skill is opened, never installed
+        (lb / "p").mkdir(parents=True)
+        (lb / "p" / "c.jsonl").write_text("\n".join([
+            user("2026-10-22T10:00:00Z", "rewrite the incident report in plain words for the customer please"),
+            tool("Bash", {"command": "python C:/brain/skill-library/librarian/find.py plain words report"}),
+            tool("Read", {"file_path": "C:\\brain\\skill-library\\plain-terms\\SKILL.md"}),
+            tool("Read", {"file_path": "/home/user/brain/skill-library/nosuch/SKILL.md"}),
+            user("2026-10-22T11:00:00Z", "now find me something for a flapping alert in the library"),
+            tool("Bash", {"command": "python /home/user/brain/skill-library/librarian/find.py flapping alert"}),
+            tool("Read", {"file_path": "/home/user/brain/skill-library/hysteresis/SKILL.md", "limit": 40}),
+        ]) + "\n", encoding="utf-8")
+        with tempfile.TemporaryDirectory() as lstate:
+            build(Path(lstate), [lb], set(lib.desc) | {"librarian"}, lib.fs._tokens)
+            ok["v20.1.7: a SKILL.md opened under skill-library/ is reached for; running its find.py is not; a name that is no skill is not"] = \
+                [r["used"] for r in rows_of(Path(lstate))] == [["plain-terms"], ["hysteresis"]]
     ok = {k: bool(v) for k, v in ok.items()}
     print(f"hindsight selftest: {sum(ok.values())}/{len(ok)} " + ("PASS" if all(ok.values()) else "FAIL"))
     for k, v in ok.items():
