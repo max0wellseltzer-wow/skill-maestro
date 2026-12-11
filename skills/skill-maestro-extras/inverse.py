@@ -23,6 +23,7 @@ Everything here reads: the ledger, the hindsight cache, the cards. Nothing is wr
 """
 from __future__ import annotations
 
+import calendar
 import contextlib
 import json
 import os
@@ -66,7 +67,7 @@ def _hindsight():
 
 def days_since(ts: str, now: float | None = None) -> float | None:
     try:
-        t = time.mktime(time.strptime(ts[:16], "%Y-%m-%d %H:%M"))
+        t = calendar.timegm(time.strptime(ts[:16].replace("T", " "), "%Y-%m-%d %H:%M"))   # hindsight ts is UTC
         return ((now or time.time()) - t) / 86400.0
     except (ValueError, TypeError):
         return None
@@ -262,7 +263,7 @@ def _selftest() -> bool:
         st.append({"kind": "SCORE", "run": "r1", "t": 1, "words": ["alert", "flapping", "noise"], "chosen": ["lindy"]})
         st.append({"kind": "RATE", "run": "r1", "skill": "lindy", "rating": "wrong", "t": 2})
         st.append({"kind": "RATE", "run": "r1", "skill": "hysteresis", "rating": "useful", "t": 3})
-        now = time.mktime(time.strptime("2026-10-22 10:00", "%Y-%m-%d %H:%M"))
+        now = calendar.timegm(time.strptime("2026-10-22 10:00", "%Y-%m-%d %H:%M"))
         rows = [{"ts": "2026-10-20 10:00", "session": "a", "file": "f", "words": ["alert", "flapping", "stop", "beeper", "minute"],
                  "used": ["hysteresis"], "sweep": False, "excerpt": "stop my beeper alert from flapping every minute",
                  "text": "stop my beeper alert from flapping every minute"},
@@ -273,6 +274,7 @@ def _selftest() -> bool:
                  "used": ["hysteresis"], "sweep": False, "excerpt": "which things last by the lindy effect",
                  "text": "which things last by the lindy effect"}]
         a = inverse(lib, st, rows, "hysteresis", now=now)
+        ok["a ts is UTC: two days back is 2.0 days, whatever the time zone"] = days_since("2026-10-20 10:00", now) == 2.0
         ok["served: the prompts after which the skill was reached for, newest first"] = \
             a["n_served"] == 2 and a["served"][0]["ts"].startswith("2026-10-21")
         ok["blind: used on a prompt whose words never reach it"] = a["n_blind"] == 1 and "lindy" in a["blind"][0]["text"]

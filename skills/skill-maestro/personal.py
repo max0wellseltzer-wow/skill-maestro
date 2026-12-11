@@ -19,6 +19,7 @@ reading: it learns from you alone.
 """
 from __future__ import annotations
 
+import calendar
 import hashlib
 import json
 import os
@@ -51,7 +52,9 @@ def _ts(s) -> float:
     if isinstance(s, (int, float)):
         return float(s)
     try:
-        return time.mktime(time.strptime(str(s)[:16], "%Y-%m-%d %H:%M"))
+        # a hindsight ts is the transcript's UTC stamp cut to minutes (phase.fresh reads it the same way); mktime read it
+        # as local time, which moved every row by the UTC offset against the ledger's true-time "t" and the cut
+        return float(calendar.timegm(time.strptime(str(s)[:16].replace("T", " "), "%Y-%m-%d %H:%M")))
     except ValueError:
         return 0.0
 
@@ -211,6 +214,7 @@ def _selftest() -> bool:
             len(ex) == 2 and any(e["votes"].get("dataviz") == 1.0 for e in ex)
             and any(e["votes"].get("a") == 2.0 and e["votes"].get("b") == -2.0 for e in ex)
             and not any("z" in e["votes"] for e in ex))
+        ok["a ts is UTC, whatever the machine's time zone"] = _ts("1970-01-02 00:00") == 86400.0
         ok["examples: a cut date keeps only the earlier history"] = len(examples(st, rows, before=_ts("2026-09-01 00:00"))) == 1
         ok["profile: no scale until 20 picks"] = profile(rows)["pick_scale"] == 1.0
     bad = [k for k, v in ok.items() if not v]
