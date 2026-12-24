@@ -147,3 +147,7 @@ ratings and labels come back through `maestro.py share` bundles (see `SHARING.md
 Before a push, `python skills/skill-maestro/scrub.py` (dry run) must report no leftovers: it turns the owner's
 home folder, workspace and name into `~`, `<workspace>` and "the user" across the survey, and `survey build`
 applies the same rules to every row it writes.
+
+- `memory/`: added by memory.base; that piece's docstring in GithubMaster says what it is.
+
+- `VAULT.md`: added by obsidian.base; that piece's docstring in GithubMaster says what it is.
