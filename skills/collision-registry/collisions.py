@@ -67,7 +67,7 @@ def read(registry) -> tuple:
     p = Path(registry)
     if not p.exists():
         return entries, colls, bad
-    for line in p.read_text(encoding="utf-8", errors="replace").splitlines():
+    for line in p.read_text(encoding="utf-8", errors="replace").split("\n"):   # not splitlines: U+2028 in a text is no new row
         if not line.strip():
             continue
         try:
@@ -166,6 +166,14 @@ def _selftest() -> bool:
         d = register("kelly", "size a bet by the kelly criterion fraction", reg)
         checks["planted corrupt registry lines are skipped and counted; registry keeps working"] = (
             read(reg)[2] == 2 and d["status"] == "new" and d["id"] == 4)
+        for name, sign in (("U+2028", "\u2028"), ("U+2029", "\u2029"), ("U+0085", "\x85")):    # JSON writes these three raw
+            alone = tmp / f"reg-{ord(sign)}.jsonl"
+            text = f"throttle alerts with a token bucket{sign}and a burst buffer"
+            first, twice = register("pasted", text, alone), register("pasted", text, alone)
+            near = register("reworded", "throttle alerts with token bucket and burst buffer", alone)
+            checks[f"a text that holds {name} is kept: found again, collided with, its number not given twice"] = (
+                (first["status"], twice["status"], near["status"], near["id"]) == ("new", "exists", "collision", 2)
+                and read(alone)[2] == 0)
         bad_in = False
         try:
             register("", "x", reg)
