@@ -552,7 +552,10 @@ def rank_anywhere(prompt: str, k: int = 40, root: Path = ROOT, state: Path | Non
     t0 = time.time()
     while time.time() - t0 < wait:
         time.sleep(0.5)
-        r = ask_server(ask, timeout=ask_timeout, state=state)
+        left = wait - (time.time() - t0)       # v20.2.1: an ask inside the wait never outlives it (it ran a whole
+        if left <= 0:                          # ask_timeout past the end: selftest 133, 12.5 s against 12)
+            break
+        r = ask_server(ask, timeout=min(ask_timeout, max(left, 0.1)), state=state)
         if r:
             LAST.update(r.get("last") or {})
             return [tuple(x) for x in r["r"][0]]

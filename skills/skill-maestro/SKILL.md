@@ -160,7 +160,8 @@ python -m venv ~/venvs/maestro-meaning
 ```
 
 Without it the word readings still rank and the sheet says so in a MEANING OFF line, naming the readings that did not
-run; `MAESTRO_NO_MEANING=1` turns them off. Measured 2026-10-24, top-3:
+run; `MAESTRO_NO_MEANING=1` turns them off. `MAESTRO_STDMEANING=1` (opt-in, no install) runs
+`stdmeaning.py` instead: on 4,716 skills and 195 probes (2026-12-04) top-3 words 54, fused 53, so it stays off. Measured 2026-10-24, top-3:
 held-out 58 words 11 -> meaning 23; walk-forward 81 words 13 -> 19.
 
 ## Any library, any person
