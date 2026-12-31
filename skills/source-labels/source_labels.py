@@ -78,6 +78,9 @@ def _selftest() -> bool:
 
 
 def main(argv) -> int:
+    if argv[:1] in (["-h"], ["--help"]):
+        print(__doc__)
+        return 0
     if not argv or argv[0] == "--selftest":
         return 0 if _selftest() else 1
     r = check(open(argv[0], encoding="utf-8").read())

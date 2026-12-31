@@ -27,7 +27,10 @@ SK = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(SK / "skill-finder"))
 sys.path.insert(0, str(SK / "wave-yield"))
 from find_skill import load, search  # noqa: E402
-from wave_yield import merge_targets, snapshot  # noqa: E402
+try:
+    from wave_yield import merge_targets, snapshot  # noqa: E402
+except ModuleNotFoundError:
+    sys.exit("seed_bank needs the wave-yield skill in the same skills folder; it is not there")
 
 
 def default_archives() -> list:

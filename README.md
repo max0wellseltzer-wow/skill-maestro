@@ -1,4 +1,4 @@
-# skill-maestro (Claude Code plugin package, v20.2.2)
+# skill-maestro (Claude Code plugin package, v20.2.3)
 
 The Maestro picks skills for a task from whatever library you have (even only Claude Code's built-ins), proves the
 picks on the task's real subject, and learns from what was really used afterwards. Pure Python 3.10+, standard
@@ -110,7 +110,7 @@ fourteen expert-persona skills (statistics, causal inference, ML research, opera
 and more; written by K-Dense, MIT, text-only). The Maestro ranks them like any other skill: a persona is a priced
 pick, never the default reader. Install it with `/plugin marketplace add max0wellseltzer-wow/science-personas`.
 
-[maestro-companions](https://github.com/max0wellseltzer-wow/maestro-companions) is the pack of seventy skills
+[maestro-companions](https://github.com/max0wellseltzer-wow/maestro-companions) is the pack of seventy-one skills
 the Maestro's own ledger shows were read, tried, judged to fit or rated useful in real sessions: the point-of-view
 lenses (devils-advocate, steelman, future-self, worms-eye and nineteen more on pov-core), the finishing and review
 checks (finish-everything, doc-truth, decorative-check, brittle-test-audit) and the skill-library tools
